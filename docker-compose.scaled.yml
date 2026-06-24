@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: nevo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nevo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: ./nevo-api
+      dockerfile: Dockerfile
+    command: ["node", "dist/scripts/migrate.js"]
+    environment:
+      NODE_ENV: production
+    env_file: ./nevo-api/.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  seed:
+    build:
+      context: ./nevo-api
+      dockerfile: Dockerfile
+    command: ["node", "dist/scripts/seed.js"]
+    environment:
+      NODE_ENV: production
+    env_file: ./nevo-api/.env
+    volumes:
+      - ./vehicles.json:/app/data/vehicles.json:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  traefik:
+    image: traefik:v3.0
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:3000"
+    ports:
+      - "3000:3000"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+
+  api:
+    build:
+      context: ./nevo-api
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: production
+    env_file: ./nevo-api/.env
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.api.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.api.entrypoints=web"
+      - "traefik.http.services.api.loadbalancer.server.port=3000"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      traefik:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/healthz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ui:
+    build:
+      context: ./nevo-ui
+      args:
+        VITE_API_URL: http://localhost:3000
+    ports:
+      - "5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

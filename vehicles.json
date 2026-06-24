@@ -1,0 +1,59 @@
+{
+  "vehicles" :
+  [
+    {
+      "id": "tesla_1001",
+      "type": "tesla_model3",
+      "location": "dublin",
+      "availableFromTime": "07:00:00",
+      "availableToTime": "17:00:00",
+      "availableDays": ["mon","tue","wed","thu","fri"],
+      "minimumMinutesBetweenBookings": 15
+    },
+    {
+      "id": "tesla_1002",
+      "type": "tesla_modelx",
+      "location": "dublin",
+      "availableFromTime": "09:00:00",
+      "availableToTime": "19:00:00",
+      "availableDays": ["mon","tue","wed","thu","fri","sat"],
+      "minimumMinutesBetweenBookings": 15
+    },
+    {
+      "id": "tesla_1003",
+      "type": "tesla_modely",
+      "location": "dublin",
+      "availableFromTime": "09:00:00",
+      "availableToTime": "15:00:00",
+      "availableDays": ["fri","sat","sun"],
+      "minimumMinutesBetweenBookings": 15
+    },
+    {
+      "id": "tesla_1004",
+      "type": "tesla_model3",
+      "location": "cork",
+      "availableFromTime": "07:00:00",
+      "availableToTime": "17:00:00",
+      "availableDays": ["mon","tue","wed","thu","fri"],
+      "minimumMinutesBetweenBookings": 15
+    },
+    {
+      "id": "tesla_1005",
+      "type": "tesla_modelx",
+      "location": "cork",
+      "availableFromTime": "09:00:00",
+      "availableToTime": "19:00:00",
+      "availableDays": ["mon","tue","wed","thu","fri","sat"],
+      "minimumMinutesBetweenBookings": 15
+    },
+    {
+      "id": "tesla_1006",
+      "type": "tesla_modely",
+      "location": "cork",
+      "availableFromTime": "09:00:00",
+      "availableToTime": "15:00:00",
+      "availableDays": ["fri","sat","sun"],
+      "minimumMinutesBetweenBookings": 15
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+.slotContainer {
+  margin-top: 16px;
+}
+
+.scrollArrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 22px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+  color: #bbb;
+  padding: 0;
+  transition: color 0.15s, opacity 0.2s;
+}
+
+.scrollArrow:hover {
+  color: #555;
+}
+
+.arrowHidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scrollWrapper {
+  max-height: 200px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ddd transparent;
+}
+
+.scrollWrapper::-webkit-scrollbar {
+  width: 4px;
+}
+
+.scrollWrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollWrapper::-webkit-scrollbar-thumb {
+  background: #ddd;
+  border-radius: 4px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.slotBtn {
+  min-height: 44px;
+  padding: 10px 4px;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  font-family: inherit;
+  transition: background 0.15s, border-color 0.15s;
+  text-align: center;
+}
+
+.slotBtn:hover:not(.unavailable):not(.selected) {
+  background: #f5f5f5;
+  border-color: #bbb;
+}
+
+.selected {
+  background: var(--accent, #0070f3);
+  border-color: var(--accent, #0070f3);
+  color: #fff;
+}
+
+.unavailable {
+  background: #f9f9f9;
+  color: #bbb;
+  cursor: not-allowed;
+  border-color: #eee;
+  text-decoration: line-through;
+}
+
+.skeleton {
+  height: 40px;
+  border-radius: 8px;
+  background: #e8e8e8;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.empty {
+  margin-top: 16px;
+  color: #888;
+  font-size: 14px;
+  text-align: center;
+}
+
+.tzLabel {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #666;
+  text-align: right;
+}

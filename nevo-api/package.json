@@ -1,0 +1,37 @@
+{
+  "name": "nevo-api",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/app/index.js",
+    "migrate": "node dist/scripts/migrate.js",
+    "seed": "node dist/scripts/seed.js",
+    "test": "vitest run tests/unit --passWithNoTests",
+    "test:unit": "vitest run tests/unit --passWithNoTests",
+    "test:integration": "vitest run tests/repositories",
+    "test:api": "vitest run tests/api",
+    "test:all": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/cors": "^9.0.0",
+    "@fastify/swagger": "^8.15.0",
+    "@fastify/swagger-ui": "^4.2.0",
+    "@sinclair/typebox": "^0.32.15",
+    "config": "^3.3.12",
+    "date-fns": "^3.6.0",
+    "dotenv": "^16.4.5",
+    "fastify": "^4.28.0",
+    "kysely": "^0.27.3",
+    "pg": "^8.12.0",
+    "pino": "^9.3.1"
+  },
+  "devDependencies": {
+    "@types/config": "^3.3.4",
+    "@types/node": "^20.14.0",
+    "@types/pg": "^8.11.6",
+    "pino-pretty": "^11.2.1",
+    "typescript": "^5.5.3",
+    "vitest": "^1.6.0"
+  }
+}

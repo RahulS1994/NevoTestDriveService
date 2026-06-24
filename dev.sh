@@ -22,7 +22,7 @@ if ! command -v docker &>/dev/null; then
     mac)
       if command -v brew &>/dev/null; then
         echo "Installing Docker Desktop via Homebrew..."
-        brew install --cask docker
+        brew install --cask docker-desktop
         echo ""
         echo "Docker Desktop installed. Please:"
         echo "  1. Open Docker from Applications"

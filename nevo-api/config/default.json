@@ -1,0 +1,8 @@
+{
+  "port": 3000,
+  "repository": {
+    "implementation": "postgres-slot-lock"
+  },
+  "logLevel": "info",
+  "slotGranularityMinutes": 15
+}

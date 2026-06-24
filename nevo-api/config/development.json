@@ -1,0 +1,7 @@
+{
+  "logLevel": "debug",
+  "logTransport": {
+    "target": "pino-pretty",
+    "options": { "colorize": true }
+  }
+}

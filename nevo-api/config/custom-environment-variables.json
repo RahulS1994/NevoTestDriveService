@@ -1,0 +1,11 @@
+{
+  "port": "PORT",
+  "repository": {
+    "implementation": "REPOSITORY_IMPLEMENTATION"
+  },
+  "postgres": {
+    "connectionString": "DATABASE_URL"
+  },
+  "logLevel": "LOG_LEVEL",
+  "slotGranularityMinutes": "SLOT_GRANULARITY_MINUTES"
+}

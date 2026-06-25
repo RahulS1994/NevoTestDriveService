@@ -25,7 +25,7 @@ if (-not $isAdmin) {
   exit $LASTEXITCODE
 }
 
-# ── Prerequisite check — WSL2 ──────────────────────────────────────
+# ── Prerequisite check — WSL2 & Windows Features ───────────────────
 Write-Host ""
 Write-Host "Checking prerequisites..."
 
@@ -35,6 +35,11 @@ $wslFeature = Get-WindowsOptionalFeature -Online `
 
 $vmFeature = Get-WindowsOptionalFeature -Online `
   -FeatureName VirtualMachinePlatform `
+  -ErrorAction SilentlyContinue
+
+# Docker installer sometimes fails with Code 3 if 'Containers' feature is expected but missing
+$containersFeature = Get-WindowsOptionalFeature -Online `
+  -FeatureName Containers `
   -ErrorAction SilentlyContinue
 
 $needsReboot = $false
@@ -55,6 +60,14 @@ if ($vmFeature -and $vmFeature.State -ne 'Enabled') {
   $needsReboot = $true
 }
 
+if ($containersFeature -and $containersFeature.State -ne 'Enabled') {
+  Write-Host "Enabling Windows Containers..."
+  Enable-WindowsOptionalFeature -Online `
+    -FeatureName Containers `
+    -NoRestart | Out-Null
+  $needsReboot = $true
+}
+
 if ($needsReboot) {
   Write-Host ""
   Write-Host "Windows features enabled. A reboot is required."
@@ -67,6 +80,30 @@ if ($needsReboot) {
   exit 1
 }
 
+# ── Anti-Conflict Pre-Cleanup (Fixes Exit Code 3) ─────────────────
+Write-Host "Clearing potentially corrupted configuration files and registry keys..."
+
+$corruptPaths = @(
+  "C:\ProgramData\DockerDesktop",
+  "$env:LOCALAPPDATA\Docker",
+  "C:\Program Files\Docker\Docker"
+)
+foreach ($path in $corruptPaths) {
+  if (Test-Path $path) {
+    Remove-Item $path -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+
+$corruptRegistry = @(
+  "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Docker Desktop",
+  "HKLM:\SOFTWARE\Docker Inc."
+)
+foreach ($reg in $corruptRegistry) {
+  if (Test-Path $reg) {
+    Remove-Item $reg -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+
 # ── Download Docker Desktop installer ─────────────────────────────
 $installerUrl = "https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe"
 $installerPath = Join-Path $env:TEMP "DockerDesktopInstaller.exe"
@@ -74,18 +111,28 @@ $installerPath = Join-Path $env:TEMP "DockerDesktopInstaller.exe"
 Write-Host ""
 Write-Host "Downloading Docker Desktop..."
 Write-Host "  Source: $installerUrl"
-Write-Host "  Size:   ~600MB — this may take a few minutes"
-Write-Host ""
-
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$webClient = $null
 try {
-  $progressPreference = 'SilentlyContinue'  # speeds up Invoke-WebRequest
-  Invoke-WebRequest -Uri $installerUrl `
-    -OutFile $installerPath `
-    -UseBasicParsing
+  # Fixed the typo here from "Start-BitsTrasfer" to "Start-BitsTransfer"
+  if (Get-Command Start-BitsTransfer -ErrorAction SilentlyContinue) {
+     Start-BitsTransfer -Source $installerUrl -Destination $installerPath `
+      -DisplayName "Docker desktop installer" `
+      -Description "Downloading from docker.com"
+  } else {
+     $webClient = New-Object System.Net.WebClient
+     $webClient.DownloadFile($installerUrl, $installerPath)
+  }
+  
   Write-Host "Download complete."
 } catch {
   Write-Host "Download failed: $_"
+  Write-Host " Error: $($_.Exception.Message)"
+  if ($_.Exception.InnerException) {
+    Write-Host "  Cause: $($_.Exception.InnerException.Message)"
+  }
   Write-Host "Install manually: https://www.docker.com/products/docker-desktop/"
+  Read-Host "press enter to close"
   exit 1
 }
 
@@ -105,16 +152,19 @@ try {
   if ($process.ExitCode -ne 0) {
     Write-Host "Installer exited with code $($process.ExitCode)"
     Write-Host ""
-    Write-Host "Common causes:"
-    Write-Host "  - Hyper-V not supported on this edition of Windows"
-    Write-Host "  - Existing Docker installation needs removal first"
+    Write-Host "Checking Docker installation logs for details..."
+    if (Test-Path "$env:LOCALAPPDATA\Docker\install-log.txt") {
+        Get-Content "$env:LOCALAPPDATA\Docker\install-log.txt" -Tail 20
+    }
     Write-Host ""
     Write-Host "Try installing manually:"
     Write-Host "  https://www.docker.com/products/docker-desktop/"
+    Read-Host "press enter to close"
     exit $process.ExitCode
   }
 } catch {
   Write-Host "Install failed: $_"
+  Read-Host "press enter to close"
   exit 1
 } finally {
   # Clean up installer

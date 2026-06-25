@@ -6,6 +6,7 @@ Vehicle test-drive booking API with a React widget. Books the least-loaded match
 
 ```bash
 cp nevo-api/.env.example nevo-api/.env
+cp nevo-ui/.env.example nevo-ui/.env
 ./dev.sh
 ```
 
@@ -13,7 +14,7 @@ cp nevo-api/.env.example nevo-api/.env
 - API:    http://localhost:3000
 - Docs:   http://localhost:3000/docs
 
-Requires Docker Desktop. `./dev.sh` installs it on macOS (Homebrew) and Linux if not present.
+Requires Docker Desktop (`./dev.sh` installs it on macOS/Linux if absent) and Node.js ≥ 20 for running npm scripts directly.
 
 ## Developer guide
 
@@ -36,6 +37,8 @@ npm run seed      # inserts 6 vehicles (3 Dublin, 3 Cork) — idempotent
 
 Times are stored in UTC (vehicles operate on Irish time, UTC+1 in summer). See [docs/technical-design-document.md](docs/technical-design-document.md) §4 for the full schema.
 
+Run `npm install` in `nevo-api/` and `nevo-ui/` before using the scripts below directly (the Docker setup does this automatically).
+
 ### API scripts (`cd nevo-api`)
 
 | Script | Runs |
@@ -55,6 +58,19 @@ Times are stored in UTC (vehicles operate on Irish time, UTC+1 in summer). See [
 | `npm run dev` | Vite dev server |
 | `npm run build` | TypeScript + bundle |
 | `npm test` | Widget tests |
+
+### Environment variables
+
+| Variable | Default | Notes |
+|---|---|---|
+| `DATABASE_URL` | `postgres://postgres:postgres@postgres:5432/nevo` | Change `@postgres` → `@localhost` when running the API outside Docker |
+| `PORT` | `3000` | API listen port |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `SLOT_GRANULARITY_MINUTES` | `15` | Slot grid resolution in minutes — must divide 60 evenly |
+| `REPOSITORY_IMPLEMENTATION` | `postgres-slot-lock` | Backend to use (only option today) |
+| `CORS_ORIGINS` | *(empty = allow all)* | Comma-separated origins; set in production |
+
+See `nevo-api/.env.example` and `nevo-ui/.env.example` for copy-paste defaults.
 
 ## System overview
 

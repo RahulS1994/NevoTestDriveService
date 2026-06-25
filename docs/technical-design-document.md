@@ -193,7 +193,7 @@ Ascending insert order makes deadlock structurally impossible — two transactio
 
 Vehicles are ranked by **minutes-based utilisation rate** rather than raw booking count. A vehicle with 90 booked minutes in a 6000-minute gross window (1.5%) is correctly ranked ahead of one with 90 booked minutes in a 3600-minute window (2.5%).
 
-**SQL** fetches eligible vehicles with their aggregate load over the full 14-day window:
+**SQL** fetches eligible vehicles with their aggregate load over the configurable window (`windowDays` days, default 14):
 
 ```sql
 SELECT v.*,
@@ -202,7 +202,7 @@ SELECT v.*,
 FROM vehicles v
 LEFT JOIN reservations r ON r.vehicle_id = v.id
   AND r.start_time >= now()
-  AND r.start_time <  now() + interval '14 days'
+  AND r.start_time <  now() + interval '1 day' * $windowDays
 WHERE v.type     = $1 AND v.location = $2
   AND $dayKey           = ANY(v.available_days)
   AND $startTimeStr::time >= v.available_from_time
@@ -220,11 +220,11 @@ utilisation = totalConsumed / grossAvailableMinutes
 
 totalConsumed         = bookedMinutes + bookingCount × roundedBuffer
 grossAvailableMinutes = Σ (availableToTime − availableFromTime) for each day in the
-                        14-day window where the vehicle is available
+                        windowDays-day window where the vehicle is available
 roundedBuffer         = ceil(buffer / granularity) × granularity  — same formula as bookSlot
 ```
 
-Buffer overhead is included because each booking consumes its duration plus a gap that cannot be reused. `grossAvailableMinutes` is computed by enumerating each day in the window from vehicle metadata already in memory — no extra DB query. A 14-day window contains exactly 2 of each day-of-week, perfectly symmetric across all vehicles.
+Buffer overhead is included because each booking consumes its duration plus a gap that cannot be reused. `grossAvailableMinutes` is computed by enumerating each day in the window from vehicle metadata already in memory — no extra DB query. A 14-day window (the default) contains exactly 2 of each day-of-week, perfectly symmetric across all vehicles. Non-multiples of 7 break this symmetry — day-of-week counts vary by 1, which is intentional and tested.
 
 `ScoringFn` is injectable — future parameters can be incorporated by passing a different function to `rankVehicles` without changing the interface. Window size is configurable via `RankingContext.windowDays` (default 14, matches booking horizon). Deterministic tiebreak: `vehicle.id` ascending (locale compare).
 

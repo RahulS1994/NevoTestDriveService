@@ -4,6 +4,7 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../app/models/index.js';
 import { getDayKey } from '../../app/services/days.js';
 import { selectCandidates } from '../../app/services/candidateSelector.js';
+import type { Logger } from '../../app/utils/logger.js';
 import {
   createTestDb,
   createTestRepo,
@@ -12,6 +13,14 @@ import {
   TEST_CUSTOMER,
   SLOT_GRANULARITY,
 } from './helpers.js';
+
+const noopLogger: Logger = {
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+  debug: () => {},
+  child: () => noopLogger,
+};
 
 const VEHICLE_IDS = ['dist-v1', 'dist-v2', 'dist-v3'];
 const VEHICLE_TYPE = 'distribution_test_type';
@@ -75,7 +84,8 @@ describe('distribution', () => {
       // selectCandidates applies utilisation-rate ranking — least-utilised vehicle is first
       const candidates = await selectCandidates(
         { vehicleType: VEHICLE_TYPE, location: LOCATION, startTime, durationMins: 45, slotGranularityMinutes: SLOT_GRANULARITY },
-        repo
+        repo,
+        noopLogger,
       );
 
       expect(candidates).toHaveLength(3);

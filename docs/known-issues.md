@@ -8,17 +8,21 @@ These issues are understood, not overlooked. Each has a specific, implementable 
 
 ### Problem
 
-Vehicle operating hours are stored as UTC offset values baked in at seed time for the Dublin summer offset (UTC+1):
+Vehicle operating hours are stored as bare `HH:MM` strings with no timezone context. The values are interpreted as UTC, meaning the offset between stored time and local dealer time is baked in at seed time and never updated.
+
+This breaks in two distinct ways:
+
+**Daylight Saving Time transitions.** Any location that observes DST shifts its UTC offset seasonally. For example, Dublin (Ireland) uses UTC+1 in summer and UTC+0 in winter. A value of `"07:00"` stored to represent 08:00 local in summer silently becomes 07:00 local after the October clock change — a one-hour shift with no code change. This affects roughly 6 months of the year for every DST-observing timezone.
+
+**Non-UTC fixed offsets.** A dealer in a UTC+5:30 timezone (e.g. India, no DST) must store `"02:30"` to represent 08:00 local. A dealer in UTC−5 (e.g. US Eastern Standard) must store `"13:00"`. These offsets must be manually calculated at seed time and are invisible to anyone reading the data. If a vehicle is moved to a different location or the seed data is regenerated without recalculating, the hours are wrong with no warning.
 
 ```json
-"availableFromTime": "07:00"  // means 08:00 Dublin local in summer
+"availableFromTime": "07:00"  // opaque — is this UTC? local? which local?
 ```
-
-On the DST change (last Sunday October, Ireland shifts UTC+1 → UTC+0), `"07:00"` stored now maps to `07:00` local instead of `08:00` local. The booking window silently shifts by one hour with no code change. This affects approximately 6 months of the year (the winter half).
 
 ### Impact
 
-All vehicles show incorrect operating hours from late October to late March. Bookings can be made outside actual dealer hours. The UI displays wrong slot times.
+Incorrect operating hours for any vehicle in a DST-observing timezone during the non-summer half of the year, and for any vehicle whose seed-time UTC offset was calculated incorrectly. Bookings can be made outside actual dealer hours. The UI displays wrong slot times. The bug is silent — no error is raised, hours just shift.
 
 ### Defined fix path
 
@@ -214,3 +218,33 @@ ALTER TABLE vehicles
 Once `locations.timezone` exists, the vehicle-level `timezone` column (from Issue 1) can be removed — it derives from the vehicle's location.
 
 API: add `GET /api/locations` to let the widget build a dealer picker when the embedding page does not hardcode a location.
+
+---
+
+## 7. Observability — log-based metrics available today
+
+Structured logs are emitted for every meaningful event
+with consistent field names. A log aggregator can derive
+the following metrics without OpenTelemetry:
+
+  Metric                     Log event field
+  ─────────────────────────────────────────────────────
+  Booking confirmation rate  event='booking.confirmed'
+  Conflict rate              event='slot_lock.conflict'
+  No-availability rate       event='booking.no_availability'
+  Vehicle not found rate     event='booking.vehicle_not_found'
+  Deadlock frequency         event='slot_lock.deadlock_retry'
+  Idempotency hit rate       event='slot_lock.idempotent_return'
+  Booking duration P95/P99   booking.confirmed → durationMs
+  Candidate selection time   candidate.selection → durationMs
+  Availability slot fill     availability.check →
+                             availableSlots/totalSlots
+
+All events include `location` and `vehicleType` dimensions
+for grouping. All events carry `reqId` from Fastify so
+a single request can be traced end to end by searching
+one `reqId` value.
+
+When OpenTelemetry is added these log events map
+directly to span attributes and metric dimensions —
+no structural change to the logging calls needed.

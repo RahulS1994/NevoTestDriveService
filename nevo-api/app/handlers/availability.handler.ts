@@ -20,6 +20,6 @@ export function makeAvailabilityHandler(
       );
     }
 
-    return checkAvailability(query, repo, slotGranularityMinutes);
+    return checkAvailability(query, repo, slotGranularityMinutes, request.log);
   };
 }

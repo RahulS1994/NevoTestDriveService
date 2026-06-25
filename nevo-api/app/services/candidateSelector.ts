@@ -3,6 +3,7 @@ import { getDayKey } from './days.js';
 import { rankVehicles, type RankingContext } from './distributionRanker.js';
 import type { ReservationRepository } from '../repositories/ReservationRepository.js';
 import type { Vehicle } from '../models/index.js';
+import type { Logger } from '../utils/logger.js';
 
 export interface SelectCandidatesParams {
   vehicleType: string;
@@ -18,8 +19,10 @@ function formatTimeStr(date: Date): string {
 
 export async function selectCandidates(
   params: SelectCandidatesParams,
-  repository: ReservationRepository
+  repository: ReservationRepository,
+  logger: Logger,
 ): Promise<Vehicle[]> {
+  const selectionStart = Date.now();
   const endTime = addMinutes(params.startTime, params.durationMins);
 
   const vehiclesWithLoad = await repository.findCandidateVehicles({
@@ -36,5 +39,17 @@ export async function selectCandidates(
     slotGranularityMinutes: params.slotGranularityMinutes,
   };
 
-  return rankVehicles(vehiclesWithLoad, context);
+  const ranked = rankVehicles(vehiclesWithLoad, context);
+
+  logger.info({
+    event: 'candidate.selection',
+    vehicleType: params.vehicleType,
+    location: params.location,
+    candidateCount: vehiclesWithLoad.length,
+    rankedCount: ranked.length,
+    topCandidateId: ranked[0]?.id ?? null,
+    durationMs: Date.now() - selectionStart,
+  }, 'candidates ranked by utilisation');
+
+  return ranked;
 }

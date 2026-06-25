@@ -9,6 +9,7 @@ import type {
   VehiclesForDayParams,
 } from './ReservationRepository.js';
 import { computeSlotKeys } from '../services/slotComputation.js';
+import type { Logger } from '../utils/logger.js';
 
 function isPgError(err: unknown): err is { code: string; constraint?: string } {
   return err instanceof Error && 'code' in err;
@@ -105,7 +106,7 @@ export class SlotLockRepository implements ReservationRepository {
     }));
   }
 
-  async bookSlot(params: BookSlotParams): Promise<BookingResult> {
+  async bookSlot(params: BookSlotParams, logger?: Logger): Promise<BookingResult> {
     // Idempotency early-exit: if we've seen this key before, return the existing result.
     // This happens before any slot-lock attempt so a duplicate never writes new rows.
     const existing = await this.db
@@ -115,6 +116,11 @@ export class SlotLockRepository implements ReservationRepository {
       .executeTakeFirst();
 
     if (existing) {
+      logger?.info({
+        event: 'slot_lock.idempotent_return',
+        vehicleId: params.vehicleId,
+        reservationId: existing.id,
+      }, 'duplicate submission — returning existing');
       return { status: 'CONFIRMED', reservation: mapToReservation(existing) };
     }
 
@@ -125,6 +131,13 @@ export class SlotLockRepository implements ReservationRepository {
       params.minimumMinutesBetweenBookings,
       this.slotGranularityMinutes
     );
+
+    logger?.debug({
+      event: 'slot_lock.attempt',
+      vehicleId: params.vehicleId,
+      slotCount: slots.length,
+      startTime: params.startTime.toISOString(),
+    }, 'attempting slot lock transaction');
 
     let confirmed: Reservation | undefined;
 
@@ -165,11 +178,20 @@ export class SlotLockRepository implements ReservationRepository {
               .executeTakeFirstOrThrow();
             return { status: 'CONFIRMED', reservation: mapToReservation(dup) };
           }
+          logger?.debug({
+            event: 'slot_lock.conflict',
+            vehicleId: params.vehicleId,
+            constraint: err.constraint,
+          }, 'slot lock unique constraint hit');
           return { status: 'CONFLICT' };
         }
         if (err.code === '40P01') {
           // Deadlock — the slot may still be free; caller retries this same candidate.
           // See journal.md Decision 1 addendum for why this is distinct from a real conflict.
+          logger?.warn({
+            event: 'slot_lock.deadlock',
+            vehicleId: params.vehicleId,
+          }, 'deadlock detected in slot lock transaction');
           return { status: 'RETRY_SAME', backoffMs: jitter(10, 50) };
         }
       }

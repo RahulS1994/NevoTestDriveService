@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import Fastify from 'fastify';
+import Fastify, { type FastifyBaseLogger } from 'fastify';
 import cors from '@fastify/cors';
 import { appConfig, createLogger, createDb, verifyImmutableConfig } from './utils/index.js';
 import { createReservationRepository } from './repositories/repositoryFactory.js';
@@ -13,20 +13,15 @@ async function start(): Promise<void> {
 
   await verifyImmutableConfig(db, config, logger);
 
+  logger.info({
+    event: 'deployment_guard.passed',
+    repositoryImplementation: config.repository.implementation,
+    slotGranularityMinutes: config.slotGranularityMinutes,
+  }, 'immutable config verified');
+
   const repo = createReservationRepository(db, config);
   const server = Fastify({
-    logger: {
-      level: config.logLevel,
-      transport: config.logTransport,
-      serializers: {
-        req(req) {
-          return { requestId: req.id, method: req.method, url: req.url };
-        },
-        res(res) {
-          return { statusCode: res.statusCode };
-        },
-      },
-    },
+    logger: logger as unknown as FastifyBaseLogger,
   });
 
   // setErrorHandler on root scope applies to all child route scopes.
@@ -53,6 +48,14 @@ async function start(): Promise<void> {
   server.register(routes, { repo, config, db });
 
   await server.listen({ port: config.port, host: '0.0.0.0' });
+
+  logger.info({
+    event: 'server.start',
+    port: config.port,
+    nodeEnv: process.env.NODE_ENV ?? 'development',
+    repositoryImplementation: config.repository.implementation,
+    slotGranularityMinutes: config.slotGranularityMinutes,
+  }, 'server started');
 }
 
 start().catch((err) => {

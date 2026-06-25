@@ -11,6 +11,8 @@ function sleep(ms: number): Promise<void> {
 }
 
 export interface BookingParams {
+  vehicleType: string;
+  location: string;
   startTime: Date;
   durationMins: number;
   customerName: string;
@@ -25,9 +27,24 @@ export async function orchestrateBooking(
   repository: ReservationRepository,
   logger: Logger
 ): Promise<Reservation> {
+  const requestStart = Date.now();
+
   if (candidates.length === 0) {
+    logger.warn({
+      event: 'booking.vehicle_not_found',
+      vehicleType: params.vehicleType,
+      location: params.location,
+    }, 'no vehicles found for type and location');
     throw new NoAvailabilityError('No vehicles available for the requested type and time');
   }
+
+  logger.info({
+    event: 'booking.attempt',
+    vehicleType: params.vehicleType,
+    location: params.location,
+    durationMins: params.durationMins,
+    candidateCount: candidates.length,
+  }, 'booking attempt started');
 
   const endTime = addMinutes(params.startTime, params.durationMins);
 
@@ -43,25 +60,41 @@ export async function orchestrateBooking(
         customerPhone: params.customerPhone,
         idempotencyKey: params.idempotencyKey,
         minimumMinutesBetweenBookings: candidate.minimumMinutesBetweenBookings,
-      });
+      }, logger);
 
       if (result.status === 'CONFIRMED') {
-        logger.info({ vehicleId: candidate.id }, 'booking confirmed');
+        logger.info({
+          event: 'booking.confirmed',
+          vehicleId: candidate.id,
+          vehicleType: params.vehicleType,
+          location: params.location,
+          durationMins: params.durationMins,
+          candidateCount: candidates.length,
+          attemptNumber: attempts + 1,
+          reservationId: result.reservation.id,
+          durationMs: Date.now() - requestStart,
+        }, 'booking confirmed');
         return result.reservation;
       }
 
       if (result.status === 'CONFLICT') {
-        logger.info({ vehicleId: candidate.id }, 'slot conflict, trying next candidate');
+        logger.debug({
+          event: 'slot_lock.conflict',
+          vehicleId: candidate.id,
+          attemptNumber: attempts + 1,
+        }, 'slot conflict on candidate');
         break;
       }
 
       if (result.status === 'RETRY_SAME') {
         // Deadlock — slot may still be free; retry this candidate after backoff.
         // See journal.md Decision 1 addendum.
-        logger.warn(
-          { vehicleId: candidate.id, backoffMs: result.backoffMs, attempt: attempts + 1 },
-          'deadlock on slot insert, retrying'
-        );
+        logger.warn({
+          event: 'slot_lock.deadlock_retry',
+          vehicleId: candidate.id,
+          attempt: attempts,
+          backoffMs: result.backoffMs,
+        }, 'deadlock detected, retrying');
         await sleep(result.backoffMs);
         attempts++;
       }
@@ -70,5 +103,12 @@ export async function orchestrateBooking(
 
   // Candidates were found but every slot was taken — slot race condition, not missing inventory.
   // See technical-design-document.md section 6 (409 vs 422 distinction).
+  logger.warn({
+    event: 'booking.no_availability',
+    vehicleType: params.vehicleType,
+    location: params.location,
+    candidateCount: candidates.length,
+    durationMs: Date.now() - requestStart,
+  }, 'all candidates exhausted');
   throw new NoAvailabilityError('All available vehicles for this slot are currently taken');
 }

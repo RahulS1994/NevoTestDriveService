@@ -35,23 +35,18 @@ export function makeReservationHandler(
 
     const startTime = parseISO(startDateTime);
 
-    request.log.info({ vehicleType, location, startDateTime, durationMins }, 'availability check requested');
-
     const candidates = await selectCandidates(
       { vehicleType, location, startTime, durationMins, slotGranularityMinutes },
-      repo
+      repo,
+      request.log,
     );
-
-    request.log.info({ candidateCount: candidates.length, vehicleType, location }, 'candidates selected, attempting booking');
 
     const reservation = await orchestrateBooking(
-      { startTime, durationMins, customerName, customerEmail, customerPhone, idempotencyKey },
+      { vehicleType, location, startTime, durationMins, customerName, customerEmail, customerPhone, idempotencyKey },
       candidates,
       repo,
-      request.log
+      request.log,
     );
-
-    request.log.info({ reservationId: reservation.id, vehicleId: reservation.vehicleId }, 'booking confirmed');
 
     return reply.status(201).send({ reservation });
   };

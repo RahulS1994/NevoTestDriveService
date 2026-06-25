@@ -2,6 +2,7 @@ import { addMinutes, parseISO } from 'date-fns';
 import type { ReservationRepository } from '../repositories/ReservationRepository.js';
 import type { Vehicle, Reservation } from '../models/index.js';
 import { getDayKey } from './days.js';
+import type { Logger } from '../utils/logger.js';
 
 export interface AvailabilityParams {
   location: string;
@@ -45,8 +46,11 @@ function overlaps(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date): boolean {
 export async function checkAvailability(
   params: AvailabilityParams,
   repository: ReservationRepository,
-  slotGranularityMinutes: number
+  slotGranularityMinutes: number,
+  logger: Logger,
 ): Promise<AvailabilityResult> {
+  const checkStart = Date.now();
+
   const utcStr = params.startDateTime.endsWith('Z')
     ? params.startDateTime
     : params.startDateTime + 'Z';
@@ -61,6 +65,17 @@ export async function checkAvailability(
   });
 
   if (vehicles.length === 0) {
+    logger.info({
+      event: 'availability.check',
+      vehicleType: params.vehicleType,
+      location: params.location,
+      date: dateOnly,
+      durationMins: params.durationMins,
+      vehicleCount: 0,
+      totalSlots: 0,
+      availableSlots: 0,
+      durationMs: Date.now() - checkStart,
+    }, 'availability check complete');
     return { date: dateOnly, slots: [] };
   }
 
@@ -111,6 +126,18 @@ export async function checkAvailability(
 
     slots.push({ time: slotTimeStr, available });
   }
+
+  logger.info({
+    event: 'availability.check',
+    vehicleType: params.vehicleType,
+    location: params.location,
+    date: dateOnly,
+    durationMins: params.durationMins,
+    vehicleCount: vehicles.length,
+    totalSlots: slots.length,
+    availableSlots: slots.filter(s => s.available).length,
+    durationMs: Date.now() - checkStart,
+  }, 'availability check complete');
 
   return { date: dateOnly, slots };
 }

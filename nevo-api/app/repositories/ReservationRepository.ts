@@ -3,6 +3,7 @@
 // See journal.md Decision 1.
 
 import type { Vehicle, Reservation } from '../models/index.js';
+import type { Logger } from '../utils/logger.js';
 
 export interface VehicleWithLoad extends Vehicle {
   bookedMinutes: number;
@@ -40,7 +41,7 @@ export interface VehiclesForDayParams {
 }
 
 export interface ReservationRepository {
-  bookSlot(params: BookSlotParams): Promise<BookingResult>;
+  bookSlot(params: BookSlotParams, logger?: Logger): Promise<BookingResult>;
   findCandidateVehicles(params: CandidateQueryParams): Promise<VehicleWithLoad[]>;
   findVehiclesForDay(params: VehiclesForDayParams): Promise<Vehicle[]>;
   findReservationsForDay(vehicleIds: string[], dateOnly: string): Promise<Reservation[]>;

@@ -77,7 +77,7 @@ export class SlotLockRepository implements ReservationRepository {
           .onRef('r.vehicle_id', '=', 'v.id')
           .on(sql<boolean>`
             r.start_time >= now()
-            AND r.start_time < now() + interval '14 days'
+            AND r.start_time < now() + ${sql.lit(params.windowDays)} * interval '1 day'
           `)
       )
       .select([

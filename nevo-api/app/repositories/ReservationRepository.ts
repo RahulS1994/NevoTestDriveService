@@ -32,6 +32,7 @@ export interface CandidateQueryParams {
   dayKey: string;       // 'mon', 'thu', etc. — caller computes via getDayKey()
   startTimeStr: string; // 'HH:MM' UTC — compared against available_from_time
   endTimeStr: string;   // 'HH:MM' UTC — compared against available_to_time
+  windowDays: number;
 }
 
 export interface VehiclesForDayParams {

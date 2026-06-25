@@ -186,6 +186,53 @@ describe('rankVehicles', () => {
     expect(score).toBeCloseTo(0.04, 5);
   });
 
+  it('windowDays=10 (non-multiple of 7) — counts 8 Mon–Fri days from a Tuesday start', () => {
+    // windowStart=2026-07-07 (Tue), windowDays=10
+    // Days: Tue,Wed,Thu,Fri,Sat,Sun,Mon,Tue,Wed,Thu → Mon–Fri: 8 days
+    // gross = 8 × 600 = 4800, totalConsumed=120, score=120/4800=0.025
+    const v = makeVehicle({ id: 'a', bookedMinutes: 90, bookingCount: 2 });
+    const context10 = makeContext({ windowDays: 10 });
+
+    const score = defaultUtilisationScore(v, context10, { grossAvailableMinutes: 4800 });
+    expect(score).toBeCloseTo(0.025, 5);
+
+    // Ranking still works — tiebreak by id when scores are equal
+    const vB = makeVehicle({ id: 'b', bookedMinutes: 90, bookingCount: 2 });
+    const result = rankVehicles([vB, v], context10);
+    expect(result[0].id).toBe('a');
+    expect(result[1].id).toBe('b');
+  });
+
+  it('windowDays=5 (non-multiple of 7) — 4 Mon–Fri days, Saturday excluded', () => {
+    // windowStart=2026-07-07 (Tue), windowDays=5
+    // Days: Tue,Wed,Thu,Fri,Sat → Mon–Fri: Tue,Wed,Thu,Fri = 4 days (Sat excluded)
+    // gross = 4 × 600 = 2400, totalConsumed=120, score=120/2400=0.05
+    const v = makeVehicle({ id: 'a', bookedMinutes: 90, bookingCount: 2 });
+    const context5 = makeContext({ windowDays: 5 });
+
+    const score = defaultUtilisationScore(v, context5, { grossAvailableMinutes: 2400 });
+    expect(score).toBeCloseTo(0.05, 5);
+  });
+
+  it('non-multiple-of-7 window breaks day-of-week symmetry — Tuesday-only vehicle outranks Monday-only', () => {
+    // windowStart=2026-07-07 (Tue), windowDays=10
+    // Tue appears on days 0 and 7 → gross=2×600=1200, util=120/1200=0.1
+    // Mon appears on day 6 only  → gross=1×600=600,  util=120/600=0.2
+    // With windowDays=14 both days appear exactly twice → same util → tiebreak by id
+    const vehicleA = makeVehicle({ id: 'a', availableDays: ['tue'], bookedMinutes: 90, bookingCount: 2 });
+    const vehicleB = makeVehicle({ id: 'b', availableDays: ['mon'], bookedMinutes: 90, bookingCount: 2 });
+    const context10 = makeContext({ windowDays: 10 });
+
+    const result10 = rankVehicles([vehicleB, vehicleA], context10);
+    expect(result10[0].id).toBe('a'); // lower util (0.1 < 0.2) — not just tiebreak
+    expect(result10[1].id).toBe('b');
+
+    // Contrast: with windowDays=14 both have 2 matching days → equal util → tiebreak by id only
+    const result14 = rankVehicles([vehicleB, vehicleA], makeContext({ windowDays: 14 }));
+    expect(result14[0].id).toBe('a'); // tiebreak only — 'a' < 'b'
+    expect(result14[1].id).toBe('b');
+  });
+
   it('fractional booked minutes are handled correctly in float comparison', () => {
     // vehicleA: bookedMinutes=90.5, bookingCount=1, buffer=15
     //   bufferOverhead=15, totalConsumed=105.5, util=105.5/6000≈0.01758

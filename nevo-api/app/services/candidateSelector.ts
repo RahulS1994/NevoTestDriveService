@@ -25,19 +25,20 @@ export async function selectCandidates(
   const selectionStart = Date.now();
   const endTime = addMinutes(params.startTime, params.durationMins);
 
+  const context: RankingContext = {
+    windowStart:            params.startTime,
+    windowDays:             14,
+    slotGranularityMinutes: params.slotGranularityMinutes,
+  };
+
   const vehiclesWithLoad = await repository.findCandidateVehicles({
     vehicleType:  params.vehicleType,
     location:     params.location,
     dayKey:       getDayKey(params.startTime),
     startTimeStr: formatTimeStr(params.startTime),
     endTimeStr:   formatTimeStr(endTime),
+    windowDays:   context.windowDays,
   });
-
-  const context: RankingContext = {
-    windowStart:            params.startTime,
-    windowDays:             14,
-    slotGranularityMinutes: params.slotGranularityMinutes,
-  };
 
   const ranked = rankVehicles(vehiclesWithLoad, context);
 

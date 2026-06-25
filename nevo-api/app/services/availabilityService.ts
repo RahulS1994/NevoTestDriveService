@@ -112,8 +112,7 @@ export async function checkAvailability(
         slotGranularityMinutes;
       const vehicleReservations = resByVehicle.get(vehicle.id) ?? [];
 
-      // Read-path symmetric expansion: expand the existing reservation by buffer on both sides.
-      // See journal.md Decision 1 Addendum 2.
+    
       return !vehicleReservations.some((r: Reservation) =>
         overlaps(
           slotStart,

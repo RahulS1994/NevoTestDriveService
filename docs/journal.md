@@ -71,11 +71,10 @@ Load data is not precomputed or cached. A denormalised counter can only stay acc
 
 ## Decision 3 — PostgreSQL over NoSQL
 
-Two reasons, in order of importance:
-
-1. **Consistency.** Preventing a double booking is a CAP consistency problem. SQL makes strong consistency the default for transactional writes; most NoSQL systems require opting in explicitly.
-
-2. **Aggregation.** "Least-loaded vehicle" is a join + group-by + count — native to SQL, awkward in a document store without maintaining a hand-built counter.
+Strong consistency is the deciding factor — PostgreSQL 
+transactions are the default; most NoSQL systems require 
+explicitly opting in to multi-document atomicity. The 
+relational model fits the data naturally and native 
 
 ---
 

@@ -45,14 +45,39 @@ if ! command -v docker &>/dev/null; then
       exit 1
       ;;
     wsl)
-      echo "Running in WSL. Install Docker Desktop for Windows:"
-      echo "  https://www.docker.com/products/docker-desktop/"
-      echo "Then enable WSL2 integration in Docker Desktop settings."
+      echo "Running in WSL — attempting Docker Desktop install..."
+      SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+      WIN_SCRIPT="$(wslpath -w "$SCRIPT_DIR/scripts/install-docker-windows.ps1")"
+      if powershell.exe -ExecutionPolicy Bypass \
+          -File "$WIN_SCRIPT" 2>/dev/null; then
+        echo ""
+        echo "Docker Desktop installed."
+        echo "Steps to complete:"
+        echo "  1. Accept the licence on first launch"
+        echo "  2. In Docker Desktop → Settings → Resources → WSL Integration"
+        echo "     enable your WSL distro"
+        echo "  3. Re-run ./dev.sh"
+      else
+        echo "Automatic install failed or was cancelled."
+        echo "Install manually: https://www.docker.com/products/docker-desktop/"
+        echo "Then enable WSL2 integration in Docker Desktop settings."
+      fi
       exit 1
       ;;
     windows)
-      echo "Running in Git Bash. Install Docker Desktop for Windows:"
-      echo "  https://www.docker.com/products/docker-desktop/"
+      echo "Running in Git Bash — attempting Docker Desktop install..."
+      SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+      WIN_SCRIPT="$(cygpath -w "$SCRIPT_DIR/scripts/install-docker-windows.ps1")"
+      if powershell.exe -ExecutionPolicy Bypass \
+          -File "$WIN_SCRIPT" 2>/dev/null; then
+        echo ""
+        echo "Docker Desktop installed."
+        echo "Complete first-launch setup (accept licence),"
+        echo "then re-run ./dev.sh"
+      else
+        echo "Automatic install failed or was cancelled."
+        echo "Install manually: https://www.docker.com/products/docker-desktop/"
+      fi
       exit 1
       ;;
     *)
@@ -108,12 +133,11 @@ fi
 
 # ─── .env check ──────────────────────────────────────────
 if [[ ! -f "nevo-api/.env" ]]; then
-  echo "nevo-api/.env not found."
+  echo "nevo-api/.env not found — creating from .env.example..."
+  cp nevo-api/.env.example nevo-api/.env
+  echo "Created nevo-api/.env with defaults."
+  echo "Review and edit if your setup differs from defaults."
   echo ""
-  echo "  cp nevo-api/.env.example nevo-api/.env"
-  echo ""
-  echo "Then re-run ./dev.sh"
-  exit 1
 fi
 
 # ─── Bring up all services ───────────────────────────────
@@ -152,7 +176,9 @@ echo "Nevo Test Drive is up and running"
 echo ""
 echo "  Widget demo:  http://localhost:5173"
 echo "  API:          http://localhost:3000"
-echo "  Health check: http://localhost:3000/healthz"
+echo "  API docs:     http://localhost:3000/docs"
+echo "  Health:       http://localhost:3000/healthz"
+echo "  Readiness:    http://localhost:3000/readyz"
 echo ""
 echo "To stop:  docker compose down"
 echo "Logs:     docker compose logs -f [service]"
